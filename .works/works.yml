@@ -208,9 +208,10 @@ spec:
     # verified: the App's in-namespace Postgres is addressed without TLS (`sslmode=disable` in the
     # dependency's own URL). TODO(verify): the operator-backed provider.
     - { name: DB_SSL_MODE, value: 'false' }
-    # The API and the worker each open up to DB_POOL_SIZE + DB_POOL_SIZE_KNEX connections (40 + 10
-    # by default). The managed database gives the App's role 20, so two processes and the
-    # migration job must fit: 2 × (6 + 2) = 16.
+    # The API and the worker each open up to DB_POOL_SIZE + DB_POOL_SIZE_KNEX connections: 40 + 10
+    # by default, so the two together could take all 100 of a stock Postgres. The managed tier's
+    # contract gives the App's role 20, so both processes and the migration job must fit in that:
+    # 2 × (6 + 2) = 16.
     - { name: DB_POOL_SIZE, value: '6' }
     - { name: DB_POOL_SIZE_KNEX, value: '2' }
     # The `migrate` job below applies the migrations once per Deployment; the API and the worker

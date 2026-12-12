@@ -57,8 +57,9 @@ application's source is not in this repository.
 - **One address:** `API_BASE_URL`, `CLIENT_BASE_URL` and `ALLOWED_ORIGINS` all follow the App's domain; a change
   restarts the App (the web app substitutes it into its bundles at start).
 - **Database:** Postgres 17, as the upstream's own stack (`DB_TYPE=postgres` and `DB_*` from the dependency; the
-  image's default is SQLite). The API and the worker each keep at most 6 + 2 connections, so both and the migration
-  job fit in the 20 connections a managed database gives the App.
+  image's default is SQLite). The API and the worker each keep at most 6 + 2 connections (the defaults, 40 + 10 each,
+  would take all 100 of a stock Postgres), so both and the migration job fit in the 20 connections the managed tier's
+  contract gives the App.
 - **Redis:** the App's own, kept across restarts and never evicting. Sessions, the queues and GraphQL subscriptions
   use it, and its keys carry no prefix, so it is never shared with another installation.
 - **One company:** `APP_USER_REGISTRATION=false` and `ALLOW_TENANTS_REGISTRATION=false`. Nobody signs up and no
@@ -163,7 +164,8 @@ memory request went up to what it uses at rest.
 
 1. Everything the platform renders: the Services, the Ingress, the job and its ordering before the rollout, the
    `fsGroup` on the real volume, and the managed quota with the dependencies' own pods counted in.
-2. GraphQL subscriptions over WebSocket through the ingress and the web app's nginx.
+2. GraphQL subscriptions over WebSocket through the ingress and the web app's nginx, and how long the ingress
+   keeps an idle socket open (its default is 60 s; the App spec sets no ingress timeout).
 3. `TRUST_PROXY=2`: that rate limits count the client's address, not the ingress's. The local run had one proxy.
 4. `DB_SSL_MODE=false` against the operator-backed Postgres provider, and that provider's database user creating
    `uuid-ossp` (a trusted extension from Postgres 13; the local user was the image's superuser).
@@ -179,6 +181,8 @@ memory request went up to what it uses at rest.
   lift this; the Blueprint does not do it yet.
 - **One address.** The API is under the web app's address, not at one of its own. Desktop and mobile clients take
   the same address as their API.
+- **Uploads up to 10 MB.** The platform's nginx Ingress sets that request size for every App, and the spec cannot
+  change it (the web app's own nginx allows 50 MB).
 - **Every component sees every value.** The environment belongs to the App, so the web app's container and the
   migration job also receive the secrets the API needs.
 - **The first start takes minutes** (the migration job, then the seed); the API's paths fail until the API listens.
